@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Green Grove — Grow Simulator</title>
+<style>
+  :root{
+    --bg:#0b1020; --card:#0f1724; --accent:#5bd48a; --muted:#9aa4b2;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  body{margin:0;background:linear-gradient(180deg,#06111c 0%, #081022 60%);color:#e7eef6;min-height:100vh;display:flex;align-items:center;justify-content:center}
+  .wrap{width:980px;max-width:96%;display:grid;grid-template-columns:360px 1fr;gap:18px;padding:24px}
+  .panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.06)); border:1px solid rgba(255,255,255,0.03); padding:16px; border-radius:12px; box-shadow:0 6px 18px rgba(3,7,12,0.6)}
+  header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  h1{font-size:20px;margin:0;color:var(--accent);letter-spacing:0.6px}
+  .muted{color:var(--muted);font-size:13px}
+  .left .panel{height:520px;display:flex;flex-direction:column;gap:12px}
+  .plot{flex:1;background:linear-gradient(180deg,#0a1b11,#07140b);border-radius:10px;padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+  .plant {
+    width:120px;height:160px; background:
+    radial-gradient(40px 30px at 40% 20%, #7edaa6 10%, transparent 11%),
+    radial-gradient(40px 30px at 60% 20%, #6fd297 10%, transparent 11%),
+    linear-gradient(#2e7a40,#0f482b);
+    border-radius:100px 100px 30px 30px/120px 120px 40px 40px;
+    position:relative; box-shadow:0 8px 24px rgba(0,0,0,0.6), inset 0 -8px 18px rgba(255,255,255,0.03);
+    transition:transform .3s ease, filter .3s ease;
+  }
+  .plant.bloom{transform:scale(1.06)}
+  .pot{width:160px;height:60px;background:linear-gradient(#6b3f2c,#4a2c1d);border-radius:8px;margin-top:8px}
+  .stats{display:flex;gap:8px;justify-content:center;margin-top:8px}
+  .stat{background:rgba(255,255,255,0.03);padding:6px 8px;border-radius:8px;font-size:13px}
+  .actions{display:flex;gap:8px;justify-content:center}
+  button.action{padding:10px 12px;background:transparent;border:1px solid rgba(255,255,255,0.06);color:inherit;border-radius:8px;cursor:pointer}
+  button.action.primary{background:linear-gradient(90deg,var(--accent),#61d07b);color:#062219;border:none}
+  .log{height:90px;overflow:auto;background:rgba(0,0,0,0.15);padding:10px;border-radius:8px;font-size:13px;color:var(--muted)}
+  .right .panel{min-height:520px;display:flex;flex-direction:column;gap:12px}
+  .progress{background:rgba(255,255,255,0.03);padding:12px;border-radius:8px}
+  .bar{height:14px;background:rgba(255,255,255,0.03);border-radius:8px;overflow:hidden}
+  .bar > i{display:block;height:100%;background:linear-gradient(90deg,#5bd48a,#2ec47b);width:0%}
+  .store{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(0,0,0,0.06));padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.02);font-size:14px}
+  .unlock{font-size:12px;color:var(--muted)}
+  .level{display:flex;align-items:center;gap:8px}
+  footer{grid-column:1/-1;display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px}
+  .big{font-size:18px;color:var(--accent)}
+  .center-text{text-align:center}
+  small.note{display:block;color:var(--muted);font-size:12px;margin-top:6px}
+  @media (max-width:820px){.wrap{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Green Grove — Grow Simulator</h1>
+        <div class="muted">Level-based growing | Abstract & fictionalized — no real-life tips</div>
+      </div>
+      <div class="level">
+        <div class="muted">Level</div>
+        <div id="levelBadge" class="big">1</div>
+      </div>
+    </header>
+
+    <div class="left panel">
+      <div class="plot" id="plot">
+        <div id="plant" class="plant" title="Your plant"></div>
+        <div class="pot"></div>
+      </div>
+
+      <div class="stats center-text">
+        <div class="stat">Health: <strong id="healthText">60</strong>%</div>
+        <div class="stat">Growth: <strong id="growthText">0</strong>%</div>
+        <div class="stat">Harvests: <strong id="harvestsText">0</strong></div>
+      </div>
+
+      <div class="actions">
+        <button class="action primary" id="careBtn">Care</button>
+        <button class="action" id="experimentBtn">Experiment</button>
+        <button class="action" id="restBtn">Rest</button>
+      </div>
+
+      <div class="log" id="log">Welcome! Grow well to level up and unlock better products & methods.</div>
+    </div>
+
+    <div class="right panel">
+      <div class="progress">
+        <div style="display:flex;justify-content:space-between">
+          <div class="muted">XP</div><div id="xpText" class="muted">0 / 100</div>
+        </div>
+        <div class="bar" style="margin-top:8px"><i id="xpBar"></i></div>
+        <small class="note">Earn XP by harvesting high-quality crops. Each level unlocks new store items.</small>
+      </div>
+
+      <div class="store">
+        <!-- Store item templates -->
+        <div class="card" id="card1">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><strong>Basic Nutrients</strong><div class="unlock">Unlocked</div></div>
+            <div><button class="action" data-buy="nutrients">Buy</button></div>
+          </div>
+          <div class="muted">Small boost to growth success.</div>
+        </div>
+
+        <div class="card" id="card2">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><strong>Improved Lighting</strong><div class="unlock" id="unlock2">Unlocks at Lv 2</div></div>
+            <div><button class="action" data-buy="lighting" disabled>Locked</button></div>
+          </div>
+          <div class="muted">Reduces chance of bad experiments (abstract).</div>
+        </div>
+
+        <div class="card" id="card3">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><strong>Precision Kit</strong><div class="unlock" id="unlock3">Unlocks at Lv 3</div></div>
+            <div><button class="action" data-buy="kit" disabled>Locked</button></div>
+          </div>
+          <div class="muted">Higher-quality harvests when used.</div>
+        </div>
+
+        <div class="card" id="card4">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><strong>Hybrid Method</strong><div class="unlock" id="unlock4">Unlocks at Lv 4</div></div>
+            <div><button class="action" data-buy="method" disabled>Locked</button></div>
+          </div>
+          <div class="muted">A fancy abstract method — boosts XP yield.</div>
+        </div>
+      </div>
+
+      <div class="card" style="grid-column:1/-1">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><strong>Stats & Save</strong></div>
+          <div>
+            <button class="action" id="resetBtn">Reset</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+          <div class="muted">Coins: <strong id="coinsText">0</strong></div>
+          <div class="muted">Quality Bonus: <strong id="qualityText">0</strong>%</div>
+        </div>
+        <small class="note">Progress auto-saves to your browser.</small>
+      </div>
+    </div>
+
+    <footer>
+      <div class="muted">Abstract game — does not provide real-world cultivation advice.</div>
+      <div class="muted">Tip: experiment to discover combos, but experiments sometimes fail!</div>
+    </footer>
+  </div>
+
+<script>
+/*
+  Green Grove — simple level-based grow simulator.
+  SAFE: Abstract mechanics only. No real-life instructions.
+*/
+
+const stateTemplate = {
+  level: 1,
+  xp: 0,
+  xpToNext: 100,
+  health: 60,       // 0-100
+  growth: 0,        // 0-100 -> progress to harvest
+  harvests: 0,
+  coins: 0,
+  qualityBonus: 0,  // percent
+  unlocked: { nutrients: true, lighting: false, kit: false, method: false },
+  owned: { nutrients: 0, lighting: 0, kit: 0, method: 0 }
+};
+
+let state = loadState();
+
+const plantEl = document.getElementById('plant');
+const healthText = document.getElementById('healthText');
+const growthText = document.getElementById('growthText');
+const harvestsText = document.getElementById('harvestsText');
+const xpBar = document.getElementById('xpBar');
+const xpText = document.getElementById('xpText');
+const levelBadge = document.getElementById('levelBadge');
+const logEl = document.getElementById('log');
+const coinsText = document.getElementById('coinsText');
+const qualityText = document.getElementById('qualityText');
+
+function saveState(){ localStorage.setItem('greenGroveState', JSON.stringify(state)); }
+function loadState(){
+  try{
+    const raw = localStorage.getItem('greenGroveState');
+    if(raw) return {...stateTemplate, ...JSON.parse(raw)};
+  }catch(e){}
+  return {...stateTemplate};
+}
+
+function render(){
+  healthText.textContent = Math.round(state.health);
+  growthText.textContent = Math.round(state.growth);
+  harvestsText.textContent = state.harvests;
+  levelBadge.textContent = state.level;
+  xpText.textContent = `${state.xp} / ${state.xpToNext}`;
+  xpBar.style.width = Math.min(100, (state.xp/state.xpToNext)*100) + '%';
+  coinsText.textContent = state.coins;
+  qualityText.textContent = state.qualityBonus;
+  // unlock UI
+  document.querySelector('[data-buy="nutrients"]').disabled = !state.unlocked.nutrients;
+  document.querySelector('[data-buy="lighting"]').disabled = !state.unlocked.lighting;
+  document.querySelector('[data-buy="kit"]').disabled = !state.unlocked.kit;
+  document.querySelector('[data-buy="method"]').disabled = !state.unlocked.method;
+
+  document.getElementById('unlock2').textContent = state.unlocked.lighting ? 'Unlocked' : 'Unlocks at Lv 2';
+  document.getElementById('unlock3').textContent = state.unlocked.kit ? 'Unlocked' : 'Unlocks at Lv 3';
+  document.getElementById('unlock4').textContent = state.unlocked.method ? 'Unlocked' : 'Unlocks at Lv 4';
+
+  // visual plant state
+  if(state.growth > 70) plantEl.classList.add('bloom'); else plantEl.classList.remove('bloom');
+  saveState();
+}
+
+function addLog(text){
+  const time = new Date().toLocaleTimeString();
+  logEl.innerHTML = `<div>[${time}] ${text}</div>` + logEl.innerHTML;
+}
+
+function tickGrowth(amount){
+  // amount is abstract growth points
+  state.growth = Math.min(100, state.growth + amount);
+  if(state.growth >= 100){
+    // automatic harvest attempt
+    harvest();
+  } else {
+    // small chance health drifts
+    if(Math.random() < 0.12){
+      state.health = Math.max(0, state.health - (2 + Math.random()*6));
+      addLog('Minor setback: health decreased slightly.');
+    }
+  }
+  render();
+}
+
+function careAction(){
+  // Care: moderately safe action that increases growth and slightly health
+  const growthGain = 8 + Math.floor(Math.random()*6) + (state.owned.nutrients * 2);
+  state.health = Math.min(100, state.health + (3 + Math.random()*4));
+  addLog(`You cared for the plant. Growth +${growthGain}.`);
+  tickGrowth(growthGain);
+}
+
+function restAction(){
+  // Rest: restores health more but small growth
+  const growthGain = 3 + Math.floor(Math.random()*3);
+  state.health = Math.min(100, state.health + 8 + Math.random()*6);
+  addLog('You let the plant rest. Health recovered.');
+  tickGrowth(growthGain);
+}
+
+function experimentAction(){
+  // Experiment: higher variance — can give big boost or cause damage.
+  let successChance = 0.45 + (state.owned.lighting * 0.05) + (state.owned.kit * 0.07) + (state.owned.method * 0.08);
+  // clamp
+  successChance = Math.min(0.92, Math.max(0.08, successChance));
+  const roll = Math.random();
+  if(roll < successChance){
+    const gain = 18 + Math.floor(Math.random()*18) + (state.owned.kit * 3) + (state.owned.method * 4);
+    addLog(`Experiment success! Growth +${gain}.`);
+    tickGrowth(gain);
+  } else {
+    // failed experiment — can reduce health and growth
+    const damage = 8 + Math.floor(Math.random()*18);
+    state.growth = Math.max(0, state.growth - (4 + Math.random()*8));
+    state.health = Math.max(0, state.health - damage);
+    addLog(`Experiment failed. Plant suffered damage (-${damage} health).`);
+    render();
+  }
+}
+
+// Harvest calculation — abstract quality rating determines xp and coins
+function harvest(){
+  // Determine quality based on health, random, and owned items
+  const baseQuality = (state.health * 0.6) + (state.qualityBonus) + (state.owned.kit * 6);
+  const randomFactor = (Math.random()*30 - 10); // -10 to +20
+  const qualityScore = Math.max(0, Math.round((baseQuality + randomFactor) / 1.2));
+  state.harvests += 1;
+  state.growth = 0;
+
+  // rewards (abstract)
+  const xpGain = Math.max(10, Math.round(qualityScore * 0.7)) + (state.owned.method * 6);
+  const coinsGain = Math.max(5, Math.round(qualityScore * 0.25));
+
+  state.xp += xpGain;
+  state.coins += coinsGain;
+
+  // small post-harvest health loss
+  state.health = Math.max(10, state.health - (5 + Math.random()*12));
+
+  addLog(`Harvest #${state.harvests}: Quality ${qualityScore}. XP +${xpGain}, Coins +${coinsGain}.`);
+
+  // level up check
+  while(state.xp >= state.xpToNext){
+    state.xp -= state.xpToNext;
+    state.level += 1;
+    state.xpToNext = Math.round(state.xpToNext * 1.35);
+    addLog(`Level up! You reached Level ${state.level} — new items unlocked.`);
+    // unlock depending on level
+    if(state.level >= 2) state.unlocked.lighting = true;
+    if(state.level >= 3) state.unlocked.kit = true;
+    if(state.level >= 4) state.unlocked.method = true;
+    // small reward
+    state.coins += 10 + state.level * 3;
+    state.qualityBonus = Math.min(50, state.qualityBonus + 2); // passive increase
+  }
+
+  render();
+}
+
+// Store purchases (abstract)
+document.querySelectorAll('[data-buy]').forEach(btn=>{
+  btn.addEventListener('click', e=>{
+    const key = btn.getAttribute('data-buy');
+    buyItem(key);
+  });
+});
+
+function buyItem(key){
+  const prices = { nutrients: 10, lighting: 50, kit: 120, method: 260 };
+  if(!state.unlocked[key]){ addLog('Item locked. Reach required level to unlock.'); return; }
+  const price = prices[key];
+  if(state.coins < price){ addLog('Not enough coins. Harvest more to earn coins.'); return; }
+  state.coins -= price;
+  state.owned[key] = (state.owned[key] || 0) + 1;
+  if(key === 'nutrients') state.qualityBonus = Math.min(50, state.qualityBonus + 3);
+  addLog(`Purchased ${key} (owned: ${state.owned[key]}).`);
+  render();
+}
+
+// control buttons
+document.getElementById('careBtn').addEventListener('click', careAction);
+document.getElementById('experimentBtn').addEventListener('click', experimentAction);
+document.getElementById('restBtn').addEventListener('click', restAction);
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  if(confirm('Reset all progress?')) {
+    state = {...stateTemplate};
+    saveState();
+    addLog('Progress reset.');
+    render();
+  }
+});
+
+// Passive time tick: small growth over time if plant is healthy
+setInterval(()=>{
+  // only tick if not fully grown
+  if(state.growth < 100){
+    const passive = (state.health > 50) ? (1 + Math.random()*1.6) : (Math.random()*0.6);
+    tickGrowth(passive);
+  } else {
+    // let harvest handle
+  }
+}, 5000); // every 5 sec (playable speed)
+
+// load first render
+render();
+addLog('Game loaded. Use Care / Experiment / Rest. Aim for high-quality harvests to level up!');
+
+</script>
+</body>
+</html>
